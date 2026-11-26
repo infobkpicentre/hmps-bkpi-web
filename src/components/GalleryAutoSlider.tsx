@@ -6,8 +6,6 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
-  Pause,
-  Play,
 } from "lucide-react";
 import { initialGalleries, type GalleryItem } from "@/data/mockData";
 import { createClient } from "@/lib/supabase/client";
@@ -141,38 +139,18 @@ export default function GalleryAutoSlider() {
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-          <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold uppercase tracking-wider">
-              <Camera className="w-3.5 h-3.5 text-emerald-600" />
-              Galeri HMPS BKPI
-            </span>
-            <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold text-emerald-950 tracking-tight">
-              Dokumentasi &amp; Kegiatan HMPS BKPI
-            </h2>
-            <p className="mt-2 text-slate-600">
-              Momen kebersamaan, seminar, pelatihan konselor sebaya, dan
-              pengabdian masyarakat mahasiswa BKPI Universitas IBN Tegal.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-white px-3.5 py-2 rounded-full border border-emerald-200/80 shadow-2xs w-fit">
-            {isPaused ? (
-              <>
-                <Pause className="w-3.5 h-3.5 text-amber-500" />
-                <span>Slider Dijeda</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-3.5 h-3.5 text-emerald-600 fill-emerald-600" />
-                <span>Auto-Play • 4 Detik</span>
-              </>
-            )}
-            <span className="text-slate-300">|</span>
-            <span className="text-emerald-700">
-              {currentIndex + 1} / {totalSlides}
-            </span>
-          </div>
+        <div className="max-w-2xl mb-10">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold uppercase tracking-wider">
+            <Camera className="w-3.5 h-3.5 text-emerald-600" />
+            Galeri HMPS BKPI
+          </span>
+          <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold text-emerald-950 tracking-tight">
+            Dokumentasi &amp; Kegiatan HMPS BKPI
+          </h2>
+          <p className="mt-2 text-slate-600">
+            Momen kebersamaan, seminar, pelatihan konselor sebaya, dan
+            pengabdian masyarakat mahasiswa BKPI Universitas IBN Tegal.
+          </p>
         </div>
 
         {/* Carousel Container */}
