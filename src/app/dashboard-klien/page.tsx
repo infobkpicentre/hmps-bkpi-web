@@ -15,6 +15,7 @@ import {
   MessageCircle,
   Plus,
   ShieldCheck,
+  Trash2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -32,6 +33,8 @@ export default function DashboardKlienPage() {
   const [clientName, setClientName] = useState("Mahasiswa");
   const [sessions, setSessions] = useState<ClientSessionHistoryItem[]>([]);
   const [loading, setLoading] = useState(configured);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!configured) {
@@ -140,6 +143,39 @@ export default function DashboardKlienPage() {
     loadClientHistory();
   }, [configured]);
 
+  const handleDeleteSession = async (ses: ClientSessionHistoryItem) => {
+    const label =
+      ses.status === "Menunggu"
+        ? `batalkan & hapus pengajuan tiket ${ses.kode_tiket}`
+        : `hapus riwayat konseling tiket ${ses.kode_tiket}`;
+    if (!window.confirm(`Yakin ingin ${label}? Data & bukti bayar (jika ada) akan dihapus permanen.`)) {
+      return;
+    }
+
+    setActionError(null);
+    if (configured) {
+      setDeletingId(ses.id);
+      try {
+        const res = await fetch(
+          `/api/sessions?id=${encodeURIComponent(ses.id)}`,
+          { method: "DELETE" }
+        );
+        const json = await res.json();
+        if (!res.ok) {
+          setActionError(json.error ?? "Gagal menghapus riwayat konseling.");
+          return;
+        }
+      } catch {
+        setActionError("Terjadi gangguan jaringan saat menghapus riwayat.");
+        return;
+      } finally {
+        setDeletingId(null);
+      }
+    }
+
+    setSessions((prev) => prev.filter((item) => item.id !== ses.id));
+  };
+
   return (
     <div className="bg-slate-50/70 min-h-screen pb-24">
       <section className="bg-gradient-to-b from-emerald-50 via-white to-slate-50/70 border-b border-emerald-100 pt-10 pb-8">
@@ -188,6 +224,12 @@ export default function DashboardKlienPage() {
             .
           </p>
         </div>
+
+        {actionError && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs sm:text-sm font-bold text-rose-700">
+            {actionError}
+          </div>
+        )}
 
         {loading ? (
           <div className="bg-white rounded-3xl p-10 text-center border border-slate-200 text-sm font-semibold text-emerald-700">
@@ -297,30 +339,54 @@ export default function DashboardKlienPage() {
                       )}
                     </div>
 
-                    {/* Tombol Hubungi Konselor via WA — HANYA JIKA status === 'Disetujui' */}
-                    {isApproved ? (
-                      waLink ? (
-                        <a
-                          href={waLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-green-600 hover:bg-green-700 text-white text-xs sm:text-sm font-extrabold shadow-sm shadow-green-600/20 transition-all hover:-translate-y-0.5"
-                        >
-                          <MessageCircle className="w-4 h-4 fill-white/20" />
-                          Hubungi Konselor via WA
-                          <ExternalLink className="w-3.5 h-3.5 opacity-80" />
-                        </a>
+                    {/* Tombol Hubungi Konselor via WA & Hapus Riwayat (jika Selesai / Menunggu) */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isApproved ? (
+                        waLink ? (
+                          <a
+                            href={waLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-green-600 hover:bg-green-700 text-white text-xs sm:text-sm font-extrabold shadow-sm shadow-green-600/20 transition-all hover:-translate-y-0.5"
+                          >
+                            <MessageCircle className="w-4 h-4 fill-white/20" />
+                            Hubungi Konselor via WA
+                            <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+                          </a>
+                        ) : (
+                          <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
+                            Disetujui (Kontak WA belum diatur admin)
+                          </span>
+                        )
                       ) : (
-                        <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
-                          Disetujui (Kontak WA belum diatur admin)
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+                          <Lock className="w-3.5 h-3.5" />
+                          Kontak WA terbuka saat Disetujui
                         </span>
-                      )
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
-                        <Lock className="w-3.5 h-3.5" />
-                        Kontak WA terbuka saat Disetujui
-                      </span>
-                    )}
+                      )}
+
+                      {(ses.status === "Selesai" ||
+                        ses.status === "Menunggu") && (
+                        <button
+                          type="button"
+                          disabled={deletingId === ses.id}
+                          onClick={() => handleDeleteSession(ses)}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-rose-50 disabled:opacity-50 text-rose-600 border border-rose-200 text-xs font-bold transition-colors cursor-pointer"
+                          title={
+                            ses.status === "Menunggu"
+                              ? "Batalkan & hapus pengajuan"
+                              : "Hapus riwayat selesai"
+                          }
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          {deletingId === ses.id
+                            ? "Menghapus..."
+                            : ses.status === "Menunggu"
+                            ? "Batalkan"
+                            : "Hapus Riwayat"}
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* Counselor Info */}

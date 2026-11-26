@@ -18,6 +18,7 @@ import {
   RefreshCw,
   Save,
   ShieldCheck,
+  Trash2,
   UserCheck,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -307,6 +308,37 @@ export default function KonselorDashboardPage() {
         : prev
     );
     showToast(`Status pembayaran diperbarui menjadi "${nextPaymentStatus}".`);
+  };
+
+  const handleDeleteFinishedSession = async (session: CounselingSessionRow) => {
+    if (
+      !window.confirm(
+        `Hapus permanen sesi selesai ${session.kode_tiket} atas nama ${session.klien?.nama ?? "Mahasiswa"}? Data & bukti bayar (jika ada) akan dihapus untuk menghemat penyimpanan.`
+      )
+    ) {
+      return;
+    }
+
+    setErrorMsg(null);
+    if (configured) {
+      try {
+        const res = await fetch(
+          `/api/sessions?id=${encodeURIComponent(session.id)}`,
+          { method: "DELETE" }
+        );
+        const json = await res.json();
+        if (!res.ok) {
+          setErrorMsg(json.error ?? "Gagal menghapus sesi konseling.");
+          return;
+        }
+      } catch {
+        setErrorMsg("Terjadi gangguan jaringan saat menghapus sesi.");
+        return;
+      }
+    }
+
+    setSessions((prev) => prev.filter((s) => s.id !== session.id));
+    showToast(`Sesi ${session.kode_tiket} berhasil dihapus permanen.`);
   };
 
   const displayCounselor = profile
@@ -720,14 +752,27 @@ export default function KonselorDashboardPage() {
                         </button>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleSaveSession(ses, ses.status)}
-                        className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Save className="w-3.5 h-3.5" />
-                        Simpan Catatan
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSaveSession(ses, ses.status)}
+                          className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          Simpan Catatan
+                        </button>
+
+                        {ses.status === "Selesai" && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteFinishedSession(ses)}
+                            className="px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Hapus Sesi
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>

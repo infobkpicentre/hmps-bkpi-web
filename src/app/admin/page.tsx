@@ -638,6 +638,36 @@ export default function AdminDashboardPage() {
     );
   };
 
+  const handleDeleteRequest = async (req: CounselingRequest) => {
+    if (
+      !window.confirm(
+        `Hapus permanen pengajuan konseling milik ${req.studentName}? Data & bukti bayar (jika ada) akan dihapus dari database & storage.`
+      )
+    ) {
+      return;
+    }
+
+    setRequestError(null);
+    if (configured) {
+      try {
+        const res = await fetch(
+          `/api/sessions?id=${encodeURIComponent(req.id)}`,
+          { method: "DELETE" }
+        );
+        const json = await res.json();
+        if (!res.ok) {
+          setRequestError(json.error ?? "Gagal menghapus pengajuan konseling.");
+          return;
+        }
+      } catch {
+        setRequestError("Terjadi gangguan jaringan saat menghapus pengajuan.");
+        return;
+      }
+    }
+
+    setRequests((prev) => prev.filter((item) => item.id !== req.id));
+  };
+
   const filteredRequests =
     statusFilter === "Semua"
       ? requests
@@ -1848,6 +1878,14 @@ export default function AdminDashboardPage() {
                               Jadwalkan Ulang
                             </button>
                           )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteRequest(req)}
+                          className="flex-1 lg:flex-none px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Hapus Sesi
+                        </button>
                       </div>
                     </div>
                   </div>
