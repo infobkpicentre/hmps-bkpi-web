@@ -266,6 +266,20 @@ export async function DELETE(request: Request) {
     );
   }
 
+  const { count: sessionCount } = await auth.db
+    .from("counseling_sessions")
+    .select("id", { count: "exact", head: true })
+    .eq("konselor_id", id);
+
+  if ((sessionCount ?? 0) > 0) {
+    return NextResponse.json(
+      {
+        error: `Konselor tidak dapat dihapus permanen karena masih memiliki ${sessionCount} riwayat sesi konseling. Matikan toggle "Aktif" jika ingin menyembunyikannya dari halaman booking tanpa menghapus riwayat.`,
+      },
+      { status: 409 }
+    );
+  }
+
   const { data: targetProfile } = await auth.db
     .from("profiles")
     .select("foto_url")
