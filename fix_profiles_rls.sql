@@ -1,8 +1,17 @@
 -- ============================================================================
--- PERBAIKAN RLS TABEL PROFILES (Mencegah Infinite Recursion / Query Error)
--- Jalankan snippet ini di Supabase Dashboard -> SQL Editor jika Console menampilkan
--- error RLS saat membaca tabel profiles.
+-- PERBAIKAN GRANT & RLS TABEL PROFILES + SEMUA TABEL PUBLIC
+-- Jalankan seluruh script ini di Supabase Dashboard -> SQL Editor.
 -- ============================================================================
+
+-- 0. Pastikan role API Supabase memiliki hak akses SQL (GRANT) ke schema public & tabel
+grant usage on schema public to anon, authenticated, service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant all on all routines in schema public to service_role;
+
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant select on all tables in schema public to anon;
 
 -- 1. Pastikan format role di tabel profiles konsisten huruf kecil tanpa spasi
 update public.profiles
