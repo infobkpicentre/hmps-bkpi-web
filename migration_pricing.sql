@@ -17,6 +17,17 @@ create table if not exists public.counseling_settings (
   updated_at timestamptz not null default now()
 );
 
+-- Pastikan semua kolom tersedia jika tabel counseling_settings sebelumnya sudah ada
+alter table public.counseling_settings
+  add column if not exists is_dosen_paid boolean not null default false,
+  add column if not exists tarif_dosen int not null default 50000,
+  add column if not exists is_sebaya_paid boolean not null default false,
+  add column if not exists tarif_sebaya int not null default 15000,
+  add column if not exists payment_info text not null default 'Bank BRI 0092-01-088123-53-1 a.n. Bendahara HMPS BKPI / DANA 0857-4200-8812',
+  add column if not exists qris_url text,
+  add column if not exists updated_by uuid references public.profiles(id) on delete set null,
+  add column if not exists updated_at timestamptz not null default now();
+
 drop trigger if exists trg_counseling_settings_updated_at on public.counseling_settings;
 create trigger trg_counseling_settings_updated_at
   before update on public.counseling_settings
