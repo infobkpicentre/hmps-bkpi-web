@@ -132,7 +132,7 @@ export default function KonselorDashboardPage() {
         let query = supabase
           .from("counseling_sessions")
           .select(
-            "*, klien:profiles!counseling_sessions_klien_id_fkey(id, nama, nim_atau_nidn, gelar_atau_semester, email, no_wa)"
+            "*, klien:profiles!counseling_sessions_klien_id_fkey(id, nama, nim_atau_nidn, gelar_atau_semester, email, no_wa), konselor:profiles!counseling_sessions_konselor_id_fkey(id, nama, kategori_konselor, jenis_kelamin, gelar_atau_semester)"
           )
           .order("created_at", { ascending: false });
 
@@ -512,11 +512,24 @@ export default function KonselorDashboardPage() {
                 ses.no_wa_klien || ses.klien?.no_wa
               );
 
+              const counselorName =
+                ses.konselor?.nama || displayCounselor.nama;
+              const counselorKategori =
+                ses.konselor?.kategori_konselor ?? displayCounselor.kategori;
+              const counselorGender =
+                ses.konselor?.jenis_kelamin ??
+                profile?.jenis_kelamin ??
+                (peerCounselors[0].gender === "male"
+                  ? "Laki-laki"
+                  : "Perempuan");
+
               const waHref = clientWa
                 ? buildCounselorToClientWaUrl({
                     noWaKlien: clientWa,
                     namaKlien: clientName,
-                    namaKonselor: displayCounselor.nama,
+                    namaKonselor: counselorName,
+                    kategoriKonselor: counselorKategori,
+                    jenisKelaminKonselor: counselorGender,
                     tanggal: draft.tanggal || ses.tanggal,
                     jam: draft.jam || ses.jam,
                     metode: ses.metode,

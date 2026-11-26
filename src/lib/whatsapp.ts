@@ -26,6 +26,8 @@ export function buildCounselorToClientWaUrl(params: {
   noWaKlien: string;
   namaKlien: string;
   namaKonselor: string;
+  kategoriKonselor?: KategoriKonselor | string | null;
+  jenisKelaminKonselor?: JenisKelamin | string | null;
   tanggal: string;
   jam: string;
   metode: "Online" | "Offline";
@@ -43,7 +45,16 @@ export function buildCounselorToClientWaUrl(params: {
   const statusLabel =
     params.status === "Dijadwalkan Ulang" ? "DIJADWALKAN ULANG" : "DISETUJUI";
 
-  const message = `Halo ${params.namaKlien}, pengajuan konseling Anda bersama ${params.namaKonselor} telah ${statusLabel} untuk jadwal ${jadwal} secara ${params.metode} di ${lokasi}. Mohon konfirmasi kehadirannya ya.`;
+  const sapaan = getCounselorSalutation({
+    kategori: params.kategoriKonselor,
+    jenisKelamin: params.jenisKelaminKonselor,
+    nama: params.namaKonselor,
+  });
+  const addressedCounselor = sapaan
+    ? `${sapaan} ${params.namaKonselor}`
+    : params.namaKonselor;
+
+  const message = `Halo ${params.namaKlien}, pengajuan konseling Anda bersama ${addressedCounselor} telah ${statusLabel} untuk jadwal ${jadwal} secara ${params.metode} di ${lokasi}. Mohon konfirmasi kehadirannya ya.`;
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
 }
