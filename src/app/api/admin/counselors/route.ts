@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/supabase/requireAdmin";
-import type { KategoriKonselor } from "@/lib/supabase/types";
+import type { JenisKelamin, KategoriKonselor } from "@/lib/supabase/types";
 import { normalizeWaNumber } from "@/lib/whatsapp";
 
 function extractAvatarPath(publicUrl: string | null | undefined): string | null {
@@ -36,6 +36,9 @@ export async function POST(request: Request) {
   const kategori = String(
     formData.get("kategori_konselor") ?? "Dosen"
   ) as KategoriKonselor;
+  const rawGender = String(formData.get("jenis_kelamin") ?? "").trim();
+  const jenisKelamin: JenisKelamin | null =
+    rawGender === "Laki-laki" || rawGender === "Perempuan" ? rawGender : null;
   const gelarAtauSemester = String(
     formData.get("gelar_atau_semester") ?? ""
   ).trim();
@@ -100,6 +103,7 @@ export async function POST(request: Request) {
         nim_atau_nidn: nimAtauNidn || null,
         no_wa: noWa || null,
         kategori_konselor: kategori,
+        jenis_kelamin: jenisKelamin,
         gelar_atau_semester: gelarAtauSemester,
         spesialisasi,
         jadwal_ketersediaan: jadwal,
@@ -129,6 +133,7 @@ export async function POST(request: Request) {
         no_wa: noWa || null,
         role: "konselor",
         kategori_konselor: kategori,
+        jenis_kelamin: jenisKelamin,
         gelar_atau_semester: gelarAtauSemester,
         spesialisasi,
         jadwal_ketersediaan: jadwal,
@@ -163,6 +168,9 @@ export async function PATCH(request: Request) {
   const kategori = String(
     formData.get("kategori_konselor") ?? "Dosen"
   ) as KategoriKonselor;
+  const rawGender = String(formData.get("jenis_kelamin") ?? "").trim();
+  const jenisKelamin: JenisKelamin | null =
+    rawGender === "Laki-laki" || rawGender === "Perempuan" ? rawGender : null;
   const gelarAtauSemester = String(
     formData.get("gelar_atau_semester") ?? ""
   ).trim();
@@ -224,6 +232,7 @@ export async function PATCH(request: Request) {
       nim_atau_nidn: nimAtauNidn || null,
       no_wa: noWa || null,
       kategori_konselor: kategori,
+      jenis_kelamin: jenisKelamin,
       gelar_atau_semester: gelarAtauSemester,
       spesialisasi,
       jadwal_ketersediaan: jadwal,

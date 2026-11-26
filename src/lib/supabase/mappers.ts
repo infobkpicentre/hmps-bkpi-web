@@ -32,12 +32,15 @@ export function mapProfileToCounselor(
     .map((s) => s.trim())
     .filter(Boolean);
 
+  const gender: "male" | "female" =
+    row.jenis_kelamin === "Laki-laki" ? "male" : "female";
+
   const fallbackAvatar = createAvatarDataUrl(
     initials,
     kategori === "Dosen" ? "#064e3b" : "#10b981",
     kategori === "Dosen" ? "#047857" : "#0d9488",
     "#fbbf24",
-    "female",
+    gender,
     kategori === "Dosen"
   );
 
@@ -69,6 +72,6 @@ export function mapProfileToCounselor(
         ? "from-emerald-800 to-emerald-950"
         : "from-emerald-500 to-teal-600",
     initials,
-    gender: "female",
+    gender,
   };
 }

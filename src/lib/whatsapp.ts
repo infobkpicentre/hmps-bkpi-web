@@ -1,3 +1,5 @@
+import type { JenisKelamin, KategoriKonselor } from "@/lib/supabase/types";
+
 /**
  * Menormalkan nomor WhatsApp Indonesia menjadi format digit bersih berawalan `62`
  * Contoh: "0857-4200-8812" -> "6285742008812", "+62 812 3456" -> "628123456"
@@ -47,11 +49,39 @@ export function buildCounselorToClientWaUrl(params: {
 }
 
 /**
+ * Menentukan sapaan konselor berdasarkan kategori (Dosen vs Konselor Sebaya/Mahasiswa)
+ * dan jenis kelaminnya:
+ * - Dosen: Laki-laki -> "Bapak", Perempuan -> "Ibu", belum diatur -> "Bapak/Ibu"
+ * - Konselor Sebaya (Mahasiswa): Laki-laki -> "Mas", Perempuan -> "Mba", belum diatur -> "Mas/Mba"
+ */
+export function getCounselorSalutation(params: {
+  kategori?: KategoriKonselor | string | null;
+  jenisKelamin?: JenisKelamin | string | null;
+  nama?: string | null;
+}): string {
+  const trimmedName = (params.nama ?? "").trim();
+  if (/^(bapak|ibu|mas|mba|mbak)\b/i.test(trimmedName)) {
+    return "";
+  }
+
+  const isDosen = params.kategori === "Dosen";
+  if (params.jenisKelamin === "Laki-laki") {
+    return isDosen ? "Bapak" : "Mas";
+  }
+  if (params.jenisKelamin === "Perempuan") {
+    return isDosen ? "Ibu" : "Mba";
+  }
+  return isDosen ? "Bapak/Ibu" : "Mas/Mba";
+}
+
+/**
  * Membangun URL wa.me dari Klien ke Konselor (Hanya dipanggil saat status === 'Disetujui')
  */
 export function buildClientToCounselorWaUrl(params: {
   noWaKonselor: string;
   namaKonselor: string;
+  kategoriKonselor?: KategoriKonselor | string | null;
+  jenisKelaminKonselor?: JenisKelamin | string | null;
   namaKlien: string;
   kodeTiket: string;
   tanggal: string;
@@ -59,7 +89,16 @@ export function buildClientToCounselorWaUrl(params: {
   metode: "Online" | "Offline";
 }): string {
   const cleanPhone = normalizeWaNumber(params.noWaKonselor);
-  const message = `Assalamu'alaikum / Halo ${params.namaKonselor}, saya ${params.namaKlien} (Tiket: ${params.kodeTiket}). Terima kasih telah menyetujui sesi konseling saya untuk jadwal ${params.tanggal} pukul ${params.jam} (${params.metode}). Saya mengonfirmasi siap hadir pada jadwal tersebut.`;
+  const sapaan = getCounselorSalutation({
+    kategori: params.kategoriKonselor,
+    jenisKelamin: params.jenisKelaminKonselor,
+    nama: params.namaKonselor,
+  });
+  const addressedName = sapaan
+    ? `${sapaan} ${params.namaKonselor}`
+    : params.namaKonselor;
+
+  const message = `Assalamu'alaikum / Halo ${addressedName}, saya ${params.namaKlien} (Tiket: ${params.kodeTiket}). Terima kasih telah menyetujui sesi konseling saya untuk jadwal ${params.tanggal} pukul ${params.jam} (${params.metode}). Saya mengonfirmasi siap hadir pada jadwal tersebut.`;
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
 }

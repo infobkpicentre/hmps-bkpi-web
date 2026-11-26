@@ -44,19 +44,17 @@ import type {
 } from "@/lib/supabase/types";
 import { normalizeWaNumber } from "@/lib/whatsapp";
 import {
+  formatTimeInputToWib,
+  generateTimeSlotsFromSchedule,
+} from "@/lib/schedule";
+import {
   DEFAULT_COUNSELING_SETTINGS,
   formatRupiah,
   getCounselorPricing,
   type CounselingSettingsData,
 } from "@/lib/pricing";
 
-const TIME_SLOTS = [
-  "09.30 WIB",
-  "11.00 WIB",
-  "13.30 WIB",
-  "15.00 WIB",
-  "16.30 WIB",
-];
+const CUSTOM_TIME_OPTION = "__custom__";
 
 type CategoryFilter = "Semua" | CounselorCategory;
 
@@ -82,7 +80,10 @@ export default function KonselingPage() {
     initialCounselors.find((c) => c.is_active)?.id ?? initialCounselors[0].id
   );
   const [date, setDate] = useState("2026-11-30");
-  const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[2]);
+  const [timeSlot, setTimeSlot] = useState(
+    () => generateTimeSlotsFromSchedule(initialCounselors[0]?.schedule)[0] ?? "13.00 WIB"
+  );
+  const [customTime, setCustomTime] = useState("13:00");
   const [method, setMethod] = useState<"Online" | "Offline">("Online");
   const [concern, setConcern] = useState("");
   const [proofFile, setProofFile] = useState<File | null>(null);
@@ -112,7 +113,7 @@ export default function KonselingPage() {
       const { data: rows } = await supabase
         .from("profiles")
         .select(
-          "id, nama, role, kategori_konselor, gelar_atau_semester, spesialisasi, jadwal_ketersediaan, bio, foto_url, is_active"
+          "id, nama, role, kategori_konselor, jenis_kelamin, gelar_atau_semester, spesialisasi, jadwal_ketersediaan, bio, foto_url, is_active"
         )
         .eq("role", "konselor")
         .eq("is_active", true)
@@ -189,6 +190,25 @@ export default function KonselingPage() {
   const selectedCounselor: PeerCounselor | undefined = counselors.find(
     (c) => c.id === selectedCounselorId
   );
+
+  const availableTimeSlots = generateTimeSlotsFromSchedule(
+    selectedCounselor?.schedule
+  );
+
+  useEffect(() => {
+    if (
+      timeSlot !== CUSTOM_TIME_OPTION &&
+      !availableTimeSlots.includes(timeSlot) &&
+      availableTimeSlots.length > 0
+    ) {
+      setTimeSlot(availableTimeSlots[0]);
+    }
+  }, [selectedCounselorId, selectedCounselor?.schedule]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const effectiveTimeSlot =
+    timeSlot === CUSTOM_TIME_OPTION
+      ? formatTimeInputToWib(customTime) || availableTimeSlots[0] || "13.00 WIB"
+      : timeSlot;
 
   const selectedPricing = selectedCounselor
     ? getCounselorPricing(selectedCounselor.kategori, pricingSettings)
@@ -309,7 +329,7 @@ export default function KonselingPage() {
               konselor_id: selectedCounselor.id,
               no_wa_klien: cleanedWa,
               tanggal: date,
-              jam: timeSlot,
+              jam: effectiveTimeSlot,
               metode: method,
               topik: selectedCounselor.spesialisasi,
               keluhan: concern.trim(),
@@ -332,7 +352,7 @@ export default function KonselingPage() {
             counselorName: selectedCounselor.name,
             counselorCategory: selectedCounselor.kategori,
             date,
-            timeSlot,
+            timeSlot: effectiveTimeSlot,
             method,
             nominalBayar: currentPricing.nominal,
             statusPembayaran,
@@ -352,7 +372,7 @@ export default function KonselingPage() {
       counselorName: selectedCounselor.name,
       counselorCategory: selectedCounselor.kategori,
       date,
-      timeSlot,
+      timeSlot: effectiveTimeSlot,
       method,
       nominalBayar: currentPricing.nominal,
       statusPembayaran: currentPricing.isPaid ? "Menunggu Verifikasi" : "Gratis",
@@ -974,7 +994,7 @@ export default function KonselingPage() {
                       <label className="block text-xs font-bold text-slate-700 mb-1.5">
                         <span className="inline-flex items-center gap-1">
                           <Clock className="w-3.5 h-3.5 text-emerald-600" />
-                          Jam Pilihan
+                          Jam Pilihan *
                         </span>
                       </label>
                       <select
@@ -982,12 +1002,39 @@ export default function KonselingPage() {
                         onChange={(e) => setTimeSlot(e.target.value)}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-emerald-500"
                       >
-                        {TIME_SLOTS.map((slot) => (
+                        {availableTimeSlots.map((slot) => (
                           <option key={slot} value={slot}>
                             {slot}
                           </option>
                         ))}
+                        <option value={CUSTOM_TIME_OPTION}>
+                          Jam lainnya (pilih manual)...
+                        </option>
                       </select>
+
+                      {timeSlot === CUSTOM_TIME_OPTION && (
+                        <div className="mt-2 flex items-center gap-2">
+                          <input
+                            type="time"
+                            required
+                            value={customTime}
+                            onChange={(e) => setCustomTime(e.target.value)}
+                            className="flex-1 px-3 py-2 rounded-xl border border-emerald-300 text-sm bg-emerald-50/40 focus:outline-none focus:border-emerald-500"
+                          />
+                          <span className="text-xs font-bold text-emerald-800 shrink-0">
+                            WIB
+                          </span>
+                        </div>
+                      )}
+
+                      {selectedCounselor?.schedule && (
+                        <p className="text-[11px] text-emerald-700 font-medium mt-1.5">
+                          Jadwal aktif konselor:{" "}
+                          <span className="font-bold">
+                            {selectedCounselor.schedule}
+                          </span>
+                        </p>
+                      )}
                     </div>
                   </div>
 

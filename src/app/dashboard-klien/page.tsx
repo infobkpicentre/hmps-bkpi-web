@@ -54,6 +54,10 @@ export default function DashboardKlienPage() {
           created_at: new Date().toISOString(),
           konselor_nama: r.counselorName,
           konselor_kategori: r.counselorCategory ?? "Konselor Sebaya",
+          konselor_jenis_kelamin:
+            peerCounselors.find((c) => c.id === r.counselorId)?.gender === "male"
+              ? "Laki-laki"
+              : "Perempuan",
           konselor_gelar: "BKPI IBN Tegal",
           konselor_foto_url:
             peerCounselors.find((c) => c.id === r.counselorId)?.foto_url ??
@@ -94,7 +98,7 @@ export default function DashboardKlienPage() {
           const { data: directRows } = await supabase
             .from("counseling_sessions")
             .select(
-              "*, konselor:profiles!counseling_sessions_konselor_id_fkey(id, nama, kategori_konselor, gelar_atau_semester, foto_url, no_wa)"
+              "*, konselor:profiles!counseling_sessions_konselor_id_fkey(id, nama, kategori_konselor, jenis_kelamin, gelar_atau_semester, foto_url, no_wa)"
             )
             .eq("klien_id", user.id)
             .order("created_at", { ascending: false });
@@ -119,6 +123,7 @@ export default function DashboardKlienPage() {
               created_at: s.created_at,
               konselor_nama: s.konselor?.nama ?? "Konselor BKPI",
               konselor_kategori: s.konselor?.kategori_konselor ?? null,
+              konselor_jenis_kelamin: s.konselor?.jenis_kelamin ?? null,
               konselor_gelar: s.konselor?.gelar_atau_semester ?? null,
               konselor_foto_url: s.konselor?.foto_url ?? null,
               konselor_no_wa:
@@ -215,6 +220,8 @@ export default function DashboardKlienPage() {
                 ? buildClientToCounselorWaUrl({
                     noWaKonselor: cleanCounselorWa,
                     namaKonselor: ses.konselor_nama,
+                    kategoriKonselor: ses.konselor_kategori,
+                    jenisKelaminKonselor: ses.konselor_jenis_kelamin,
                     namaKlien: clientName,
                     kodeTiket: ses.kode_tiket,
                     tanggal: ses.tanggal,

@@ -1,5 +1,6 @@
 export type UserRole = "admin" | "konselor" | "klien";
 export type KategoriKonselor = "Dosen" | "Konselor Sebaya";
+export type JenisKelamin = "Laki-laki" | "Perempuan";
 export type SessionStatus =
   | "Menunggu"
   | "Disetujui"
@@ -32,6 +33,7 @@ export interface ProfileRow {
   no_wa?: string | null;
   role: UserRole;
   kategori_konselor: KategoriKonselor | null;
+  jenis_kelamin?: JenisKelamin | null;
   gelar_atau_semester: string | null;
   spesialisasi: string | null;
   jadwal_ketersediaan: string | null;
@@ -67,7 +69,13 @@ export interface CounselingSessionRow {
   > | null;
   konselor?: Pick<
     ProfileRow,
-    "id" | "nama" | "kategori_konselor" | "gelar_atau_semester" | "foto_url" | "no_wa"
+    | "id"
+    | "nama"
+    | "kategori_konselor"
+    | "jenis_kelamin"
+    | "gelar_atau_semester"
+    | "foto_url"
+    | "no_wa"
   > | null;
 }
 
@@ -91,6 +99,7 @@ export interface ClientSessionHistoryItem {
   created_at: string;
   konselor_nama: string;
   konselor_kategori: KategoriKonselor | null;
+  konselor_jenis_kelamin?: JenisKelamin | null;
   konselor_gelar: string | null;
   konselor_foto_url: string | null;
   /** Hanya terisi dari RPC database jika status === 'Disetujui' */

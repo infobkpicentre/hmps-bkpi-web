@@ -56,6 +56,7 @@ import {
 } from "@/lib/supabase/mappers";
 import type {
   CounselingSessionRow,
+  JenisKelamin,
   PaymentStatus,
   ProfileRow,
 } from "@/lib/supabase/types";
@@ -105,6 +106,7 @@ export default function AdminDashboardPage() {
   const [cEmail, setCEmail] = useState("");
   const [cPassword, setCPassword] = useState("KonselorBKPI2026!");
   const [cKategori, setCKategori] = useState<CounselorCategory>("Dosen");
+  const [cJenisKelamin, setCJenisKelamin] = useState<JenisKelamin>("Laki-laki");
   const [cGelarSemester, setCGelarSemester] = useState("");
   const [cSpesialisasi, setCSpesialisasi] = useState("");
   const [cSchedule, setCSchedule] = useState("Senin & Rabu • 13.00 – 16.00 WIB");
@@ -290,6 +292,7 @@ export default function AdminDashboardPage() {
     setCEmail("");
     setCPassword("KonselorBKPI2026!");
     setCKategori("Dosen");
+    setCJenisKelamin("Laki-laki");
     setCGelarSemester("");
     setCSpesialisasi("");
     setCSchedule("Senin & Rabu • 13.00 – 16.00 WIB");
@@ -317,6 +320,7 @@ export default function AdminDashboardPage() {
     setCNoWa(counselor.no_wa ?? "");
     setCEmail(counselor.email === "-" ? "" : counselor.email);
     setCKategori(counselor.kategori);
+    setCJenisKelamin(counselor.gender === "male" ? "Laki-laki" : "Perempuan");
     setCGelarSemester(counselor.gelar_atau_semester);
     setCSpesialisasi(counselor.spesialisasi);
     setCSchedule(counselor.schedule);
@@ -378,6 +382,7 @@ export default function AdminDashboardPage() {
         formData.append("nim_atau_nidn", cNimNidn.trim());
         formData.append("no_wa", cleanedWa);
         formData.append("kategori_konselor", cKategori);
+        formData.append("jenis_kelamin", cJenisKelamin);
         formData.append("gelar_atau_semester", cGelarSemester.trim());
         formData.append("spesialisasi", cSpesialisasi.trim());
         formData.append("jadwal_ketersediaan", cSchedule.trim());
@@ -1223,6 +1228,37 @@ export default function AdminDashboardPage() {
                             Badge Kuning
                           </div>
                         </div>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Jenis Kelamin (untuk Sapaan WA Bapak/Ibu atau Mas/Mba) */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Jenis Kelamin Konselor *
+                    </label>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setCJenisKelamin("Laki-laki")}
+                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                          cJenisKelamin === "Laki-laki"
+                            ? "border-emerald-600 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-500/30"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300"
+                        }`}
+                      >
+                        Laki-laki ({cKategori === "Dosen" ? "Bapak" : "Mas"})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCJenisKelamin("Perempuan")}
+                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                          cJenisKelamin === "Perempuan"
+                            ? "border-emerald-600 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-500/30"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300"
+                        }`}
+                      >
+                        Perempuan ({cKategori === "Dosen" ? "Ibu" : "Mba"})
                       </button>
                     </div>
                   </div>
