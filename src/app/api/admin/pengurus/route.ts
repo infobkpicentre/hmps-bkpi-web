@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/supabase/requireAdmin";
 
 function extractAvatarPath(publicUrl: string | null | undefined): string | null {
   if (!publicUrl) return null;
@@ -9,61 +9,9 @@ function extractAvatarPath(publicUrl: string | null | undefined): string | null 
   return decodeURIComponent(publicUrl.slice(idx + marker.length));
 }
 
-async function verifyAdminCaller() {
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) {
-    return {
-      error: NextResponse.json(
-        { error: "Supabase belum dikonfigurasi pada .env.local." },
-        { status: 503 }
-      ),
-      supabase: null,
-      userId: null,
-    };
-  }
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return {
-      error: NextResponse.json(
-        { error: "Sesi tidak ditemukan. Silakan login kembali." },
-        { status: 401 }
-      ),
-      supabase: null,
-      userId: null,
-    };
-  }
-
-  const { data: callerProfile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (callerProfile?.role !== "admin") {
-    return {
-      error: NextResponse.json(
-        { error: "Akses ditolak. Hanya Admin yang diizinkan." },
-        { status: 403 }
-      ),
-      supabase: null,
-      userId: null,
-    };
-  }
-
-  return { error: null, supabase, userId: user.id };
-}
-
-/**
- * POST /api/admin/pengurus
- * Menambahkan pengurus baru ke tabel `pengurus_hmps` beserta unggah foto asli (opsional) ke bucket `avatars`.
- */
 export async function POST(request: Request) {
-  const { error: authError, supabase, userId } = await verifyAdminCaller();
-  if (authError || !supabase || !userId) return authError!;
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
 
   const formData = await request.formData();
   const nama = String(formData.get("nama") ?? "").trim();
@@ -92,7 +40,7 @@ export async function POST(request: Request) {
     const filePath = `pengurus/${Date.now()}-${safeSlug || "member"}.${ext}`;
 
     const buffer = await fotoFile.arrayBuffer();
-    const { error: uploadError } = await supabase.storage
+    const { error: uploadError } = await auth.db.storage
       .from("avatars")
       .upload(filePath, buffer, {
         contentType: fotoFile.type || "image/jpeg",
@@ -108,13 +56,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data: urlData } = supabase.storage
+    const { data: urlData } = auth.db.storage
       .from("avatars")
       .getPublicUrl(filePath);
     fotoUrl = urlData.publicUrl;
   }
 
-  const { data: inserted, error: insertError } = await supabase
+  const { data: inserted, error: insertError } = await auth.db
     .from("pengurus_hmps")
     .insert({
       nama,
@@ -123,7 +71,7 @@ export async function POST(request: Request) {
       motto: rawMotto || null,
       urutan,
       foto_url: fotoUrl,
-      created_by: userId,
+      created_by: auth.user.id,
     })
     .select("*")
     .single();
@@ -138,13 +86,9 @@ export async function POST(request: Request) {
   return NextResponse.json({ pengurus: inserted }, { status: 201 });
 }
 
-/**
- * PATCH /api/admin/pengurus
- * Memperbarui data pengurus di `pengurus_hmps` beserta penggantian/penghapusan foto di bucket `avatars`.
- */
 export async function PATCH(request: Request) {
-  const { error: authError, supabase } = await verifyAdminCaller();
-  if (authError || !supabase) return authError!;
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
 
   const formData = await request.formData();
   const id = String(formData.get("id") ?? "").trim();
@@ -176,7 +120,7 @@ export async function PATCH(request: Request) {
     const filePath = `pengurus/${Date.now()}-${safeSlug || "member"}.${ext}`;
 
     const buffer = await fotoFile.arrayBuffer();
-    const { error: uploadError } = await supabase.storage
+    const { error: uploadError } = await auth.db.storage
       .from("avatars")
       .upload(filePath, buffer, {
         contentType: fotoFile.type || "image/jpeg",
@@ -192,22 +136,22 @@ export async function PATCH(request: Request) {
 
     const oldPath = extractAvatarPath(existingFotoUrl);
     if (oldPath) {
-      await supabase.storage.from("avatars").remove([oldPath]);
+      await auth.db.storage.from("avatars").remove([oldPath]);
     }
 
-    const { data: urlData } = supabase.storage
+    const { data: urlData } = auth.db.storage
       .from("avatars")
       .getPublicUrl(filePath);
     finalFotoUrl = urlData.publicUrl;
   } else if (removeFoto) {
     const oldPath = extractAvatarPath(existingFotoUrl);
     if (oldPath) {
-      await supabase.storage.from("avatars").remove([oldPath]);
+      await auth.db.storage.from("avatars").remove([oldPath]);
     }
     finalFotoUrl = null;
   }
 
-  const { data: updated, error: updateError } = await supabase
+  const { data: updated, error: updateError } = await auth.db
     .from("pengurus_hmps")
     .update({
       nama,
@@ -231,13 +175,9 @@ export async function PATCH(request: Request) {
   return NextResponse.json({ pengurus: updated });
 }
 
-/**
- * DELETE /api/admin/pengurus?id=<uuid>
- * Menghapus foto pengurus dari bucket `avatars` dan baris dari tabel `pengurus_hmps`.
- */
 export async function DELETE(request: Request) {
-  const { error: authError, supabase } = await verifyAdminCaller();
-  if (authError || !supabase) return authError!;
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
 
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
@@ -248,18 +188,18 @@ export async function DELETE(request: Request) {
     );
   }
 
-  const { data: target } = await supabase
+  const { data: target } = await auth.db
     .from("pengurus_hmps")
     .select("foto_url")
     .eq("id", id)
-    .single();
+    .maybeSingle();
 
   const oldPath = extractAvatarPath(target?.foto_url);
   if (oldPath) {
-    await supabase.storage.from("avatars").remove([oldPath]);
+    await auth.db.storage.from("avatars").remove([oldPath]);
   }
 
-  const { error: deleteError } = await supabase
+  const { error: deleteError } = await auth.db
     .from("pengurus_hmps")
     .delete()
     .eq("id", id);

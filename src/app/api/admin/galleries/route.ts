@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/supabase/requireAdmin";
 
 function extractAvatarPath(publicUrl: string | null | undefined): string | null {
   if (!publicUrl) return null;
@@ -9,63 +9,9 @@ function extractAvatarPath(publicUrl: string | null | undefined): string | null 
   return decodeURIComponent(publicUrl.slice(idx + marker.length));
 }
 
-async function verifyAdminCaller() {
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) {
-    return {
-      error: NextResponse.json(
-        { error: "Supabase belum dikonfigurasi pada .env.local." },
-        { status: 503 }
-      ),
-      supabase: null,
-      userId: null,
-    };
-  }
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return {
-      error: NextResponse.json(
-        { error: "Sesi tidak ditemukan. Silakan login kembali." },
-        { status: 401 }
-      ),
-      supabase: null,
-      userId: null,
-    };
-  }
-
-  const { data: callerProfile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (callerProfile?.role !== "admin") {
-    return {
-      error: NextResponse.json(
-        { error: "Akses ditolak. Hanya Admin yang diizinkan." },
-        { status: 403 }
-      ),
-      supabase: null,
-      userId: null,
-    };
-  }
-
-  return { error: null, supabase, userId: user.id };
-}
-
-/**
- * POST /api/admin/galleries
- * Mengunggah beberapa foto sekaligus ke bucket publik `avatars` (folder `galleries/`)
- * dan menyimpan datanya ke tabel `organization_galleries`.
- * Kolom judul, deskripsi, dan tanggal_kegiatan bersifat opsional (boleh kosong / null).
- */
 export async function POST(request: Request) {
-  const { error: authError, supabase, userId } = await verifyAdminCaller();
-  if (authError || !supabase || !userId) return authError!;
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
 
   const formData = await request.formData();
   const files = formData
@@ -98,7 +44,7 @@ export async function POST(request: Request) {
     const filePath = `galleries/${Date.now()}-${i}-${safeName || "foto"}.${ext}`;
     const buffer = await file.arrayBuffer();
 
-    const { error: uploadError } = await supabase.storage
+    const { error: uploadError } = await auth.db.storage
       .from("avatars")
       .upload(filePath, buffer, {
         contentType: file.type || "image/jpeg",
@@ -114,20 +60,20 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data: urlData } = supabase.storage
+    const { data: urlData } = auth.db.storage
       .from("avatars")
       .getPublicUrl(filePath);
     uploadedUrls.push(urlData.publicUrl);
   }
 
-  const { data: inserted, error: insertError } = await supabase
+  const { data: inserted, error: insertError } = await auth.db
     .from("organization_galleries")
     .insert({
       image_urls: uploadedUrls,
       judul: rawJudul || null,
       deskripsi: rawDeskripsi || null,
       tanggal_kegiatan: rawTanggal || null,
-      created_by: userId,
+      created_by: auth.user.id,
     })
     .select("*")
     .single();
@@ -142,13 +88,9 @@ export async function POST(request: Request) {
   return NextResponse.json({ gallery: inserted }, { status: 201 });
 }
 
-/**
- * DELETE /api/admin/galleries?id=<uuid>
- * Menghapus semua file foto terkait dari bucket `avatars` dan baris dari `organization_galleries`.
- */
 export async function DELETE(request: Request) {
-  const { error: authError, supabase } = await verifyAdminCaller();
-  if (authError || !supabase) return authError!;
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
 
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
@@ -159,11 +101,11 @@ export async function DELETE(request: Request) {
     );
   }
 
-  const { data: target } = await supabase
+  const { data: target } = await auth.db
     .from("organization_galleries")
     .select("image_urls")
     .eq("id", id)
-    .single();
+    .maybeSingle();
 
   if (target?.image_urls && Array.isArray(target.image_urls)) {
     const pathsToRemove = target.image_urls
@@ -171,11 +113,11 @@ export async function DELETE(request: Request) {
       .filter((p: string | null): p is string => Boolean(p));
 
     if (pathsToRemove.length > 0) {
-      await supabase.storage.from("avatars").remove(pathsToRemove);
+      await auth.db.storage.from("avatars").remove(pathsToRemove);
     }
   }
 
-  const { error: deleteError } = await supabase
+  const { error: deleteError } = await auth.db
     .from("organization_galleries")
     .delete()
     .eq("id", id);

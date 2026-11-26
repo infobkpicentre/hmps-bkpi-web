@@ -49,7 +49,6 @@ import {
   type Questionnaire,
   type QuestionnaireQuestion,
 } from "@/data/mockData";
-import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   getInitialsFromName,
@@ -124,6 +123,8 @@ export default function AdminDashboardPage() {
     useState<OrganizationProfile>(initialOrgProfile);
   const [newMission, setNewMission] = useState("");
   const [profileSavedToast, setProfileSavedToast] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [requestError, setRequestError] = useState<string | null>(null);
 
   // 4. State Form Builder Angket
   const [questionnaires, setQuestionnaires] = useState<Questionnaire[]>(
@@ -154,87 +155,110 @@ export default function AdminDashboardPage() {
   const [draftQuestionText, setDraftQuestionText] = useState("");
   const [draftQuestionAspect, setDraftQuestionAspect] = useState("");
   const [builderSavedToast, setBuilderSavedToast] = useState(false);
+  const [builderError, setBuilderError] = useState<string | null>(null);
 
-  // Sinkronisasi data awal dari Supabase ketika .env.local sudah aktif
+  // Sinkronisasi data awal dari API server-side (/api/admin/content) ketika Supabase aktif
   useEffect(() => {
     if (!configured) return;
-    const supabase = createClient();
-    if (!supabase) return;
 
     const loadSupabaseAdminData = async () => {
-      // 1. Ambil daftar konselor dari tabel profiles
-      const { data: counselorRows } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("role", "konselor")
-        .order("created_at", { ascending: false });
+      try {
+        const res = await fetch("/api/admin/content", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
 
-      if (counselorRows && counselorRows.length > 0) {
-        setCounselors(
-          (counselorRows as ProfileRow[]).map((r) =>
-            mapProfileToCounselor(r, true)
-          )
-        );
-      }
+        const counselorRows = json.counselors as ProfileRow[] | undefined;
+        if (counselorRows && counselorRows.length > 0) {
+          setCounselors(
+            counselorRows.map((r) => mapProfileToCounselor(r, true))
+          );
+        }
 
-      // 2. Ambil daftar pengajuan konseling masuk
-      const { data: sessionRows } = await supabase
-        .from("counseling_sessions")
-        .select(
-          "*, klien:profiles!counseling_sessions_klien_id_fkey(id, nama, nim_atau_nidn, gelar_atau_semester, email, no_wa), konselor:profiles!counseling_sessions_konselor_id_fkey(id, nama, kategori_konselor, gelar_atau_semester)"
-        )
-        .order("created_at", { ascending: false });
+        const sessionRows = json.sessions as CounselingSessionRow[] | undefined;
+        if (sessionRows && sessionRows.length > 0) {
+          const mapped: CounselingRequest[] = sessionRows.map((s) => ({
+            id: s.id,
+            studentName: s.klien?.nama ?? "Mahasiswa",
+            nim: s.klien?.nim_atau_nidn ?? "-",
+            semester: s.klien?.gelar_atau_semester ?? "-",
+            noWaKlien: s.no_wa_klien || s.klien?.no_wa || "-",
+            counselorId: s.konselor_id,
+            counselorName: s.konselor?.nama ?? "Konselor",
+            date: s.tanggal,
+            timeSlot: s.jam,
+            method: s.metode,
+            topic: s.topik ?? "Konseling Umum",
+            concern: s.keluhan,
+            lokasiAtauLink: s.lokasi_atau_link ?? "",
+            catatanKonselor: s.catatan_konselor ?? "",
+            nominalBayar: s.nominal_bayar ?? 0,
+            buktiBayarUrl: s.bukti_bayar_url ?? null,
+            statusPembayaran: s.status_pembayaran ?? "Gratis",
+            status: s.status,
+            createdAt: new Date(s.created_at).toLocaleDateString("id-ID", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            }),
+          }));
+          setRequests(mapped);
+        }
 
-      if (sessionRows && sessionRows.length > 0) {
-        const mapped: CounselingRequest[] = (
-          sessionRows as CounselingSessionRow[]
-        ).map((s) => ({
-          id: s.id,
-          studentName: s.klien?.nama ?? "Mahasiswa",
-          nim: s.klien?.nim_atau_nidn ?? "-",
-          semester: s.klien?.gelar_atau_semester ?? "-",
-          noWaKlien: s.no_wa_klien || s.klien?.no_wa || "-",
-          counselorId: s.konselor_id,
-          counselorName: s.konselor?.nama ?? "Konselor",
-          date: s.tanggal,
-          timeSlot: s.jam,
-          method: s.metode,
-          topic: s.topik ?? "Konseling Umum",
-          concern: s.keluhan,
-          lokasiAtauLink: s.lokasi_atau_link ?? "",
-          catatanKonselor: s.catatan_konselor ?? "",
-          nominalBayar: s.nominal_bayar ?? 0,
-          buktiBayarUrl: s.bukti_bayar_url ?? null,
-          statusPembayaran: s.status_pembayaran ?? "Gratis",
-          status: s.status,
-          createdAt: new Date(s.created_at).toLocaleDateString("id-ID", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          }),
-        }));
-        setRequests(mapped);
-      }
+        const orgContent = json.orgContent;
+        if (orgContent) {
+          setProfile((prev) => ({
+            ...prev,
+            name: orgContent.nama_organisasi ?? prev.name,
+            period: orgContent.periode_kabinet ?? prev.period,
+            tagline: orgContent.tagline ?? prev.tagline,
+            description: orgContent.deskripsi ?? prev.description,
+            vision: orgContent.visi ?? prev.vision,
+            missions: Array.isArray(orgContent.misi)
+              ? orgContent.misi
+              : prev.missions,
+          }));
+        }
 
-      // 3. Ambil konten organisasi
-      const { data: orgContent } = await supabase
-        .from("organization_content")
-        .select("*")
-        .eq("id", "main")
-        .single();
+        const qRows = json.questionnaires as
+          | Array<{
+              id: string;
+              judul: string;
+              kategori: string;
+              deskripsi: string | null;
+              estimasi_menit: number | null;
+              is_active: boolean;
+              questions?: Array<{
+                id: string;
+                aspek: string;
+                pertanyaan: string;
+                urutan: number;
+              }>;
+            }>
+          | undefined;
 
-      if (orgContent) {
-        setProfile((prev) => ({
-          ...prev,
-          name: orgContent.nama_organisasi ?? prev.name,
-          period: orgContent.periode_kabinet ?? prev.period,
-          tagline: orgContent.tagline ?? prev.tagline,
-          description: orgContent.deskripsi ?? prev.description,
-          vision: orgContent.visi ?? prev.vision,
-          missions: Array.isArray(orgContent.misi)
-            ? orgContent.misi
-            : prev.missions,
-        }));
+        if (qRows && qRows.length > 0) {
+          const mappedQ: Questionnaire[] = qRows.map((q) => ({
+            id: q.id,
+            title: q.judul,
+            shortTitle: q.judul.slice(0, 28),
+            category: q.kategori,
+            description: q.deskripsi ?? "",
+            estimatedMinutes: q.estimasi_menit ?? 4,
+            respondentsCount: 0,
+            isActive: q.is_active,
+            badgeColor: "emerald",
+            questions: (q.questions ?? [])
+              .sort((a, b) => a.urutan - b.urutan)
+              .map((item) => ({
+                id: item.id,
+                aspect: item.aspek,
+                text: item.pertanyaan,
+              })),
+          }));
+          setQuestionnaires(mappedQ);
+        }
+      } catch {
+        // Biarkan fallback data tetap tampil bila jaringan gagal
       }
     };
 
@@ -509,17 +533,24 @@ export default function AdminDashboardPage() {
     const nextActive = !target.is_active;
 
     if (configured) {
-      const supabase = createClient();
-      if (supabase) {
-        const { error } = await supabase
-          .from("profiles")
-          .update({ is_active: nextActive })
-          .eq("id", id);
-
-        if (error) {
-          setCounselorError(error.message);
+      try {
+        const res = await fetch("/api/admin/content", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "toggle_counselor_active",
+            id,
+            is_active: nextActive,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          setCounselorError(json.error ?? "Gagal mengubah status konselor.");
           return;
         }
+      } catch {
+        setCounselorError("Terjadi gangguan jaringan saat mengubah status konselor.");
+        return;
       }
     }
 
@@ -537,13 +568,26 @@ export default function AdminDashboardPage() {
 
   // Handlers: Konseling & Verifikasi Pembayaran
   const updateRequestStatus = async (id: string, status: CounselingStatus) => {
+    setRequestError(null);
     if (configured) {
-      const supabase = createClient();
-      if (supabase) {
-        await supabase
-          .from("counseling_sessions")
-          .update({ status })
-          .eq("id", id);
+      try {
+        const res = await fetch("/api/admin/content", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "update_session_status",
+            id,
+            status,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          setRequestError(json.error ?? "Gagal mengubah status sesi konseling.");
+          return;
+        }
+      } catch {
+        setRequestError("Terjadi gangguan jaringan saat mengubah status sesi.");
+        return;
       }
     }
     setRequests((prev) =>
@@ -555,13 +599,26 @@ export default function AdminDashboardPage() {
     id: string,
     nextPaymentStatus: PaymentStatus
   ) => {
+    setRequestError(null);
     if (configured) {
-      const supabase = createClient();
-      if (supabase) {
-        await supabase
-          .from("counseling_sessions")
-          .update({ status_pembayaran: nextPaymentStatus })
-          .eq("id", id);
+      try {
+        const res = await fetch("/api/admin/content", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "update_payment_status",
+            id,
+            status_pembayaran: nextPaymentStatus,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          setRequestError(json.error ?? "Gagal mengubah status pembayaran.");
+          return;
+        }
+      } catch {
+        setRequestError("Terjadi gangguan jaringan saat mengubah status pembayaran.");
+        return;
       }
     }
     setRequests((prev) =>
@@ -600,18 +657,30 @@ export default function AdminDashboardPage() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    setProfileError(null);
     if (configured) {
-      const supabase = createClient();
-      if (supabase) {
-        await supabase.from("organization_content").upsert({
-          id: "main",
-          nama_organisasi: profile.name,
-          periode_kabinet: profile.period,
-          tagline: profile.tagline,
-          deskripsi: profile.description,
-          visi: profile.vision,
-          misi: profile.missions,
+      try {
+        const res = await fetch("/api/admin/content", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "save_org_profile",
+            nama_organisasi: profile.name,
+            periode_kabinet: profile.period,
+            tagline: profile.tagline,
+            deskripsi: profile.description,
+            visi: profile.vision,
+            misi: profile.missions,
+          }),
         });
+        const json = await res.json();
+        if (!res.ok) {
+          setProfileError(json.error ?? "Gagal menyimpan profil organisasi.");
+          return;
+        }
+      } catch {
+        setProfileError("Terjadi gangguan jaringan saat menyimpan profil.");
+        return;
       }
     }
     setProfileSavedToast(true);
@@ -637,38 +706,44 @@ export default function AdminDashboardPage() {
 
   const handlePublishQuestionnaire = async (e: React.FormEvent) => {
     e.preventDefault();
+    setBuilderError(null);
     if (!builderTitle.trim() || builderQuestions.length === 0) return;
 
+    let createdId = `angket-${Date.now()}`;
+
     if (configured) {
-      const supabase = createClient();
-      if (supabase) {
-        const { data: qData } = await supabase
-          .from("questionnaires")
-          .insert({
+      try {
+        const res = await fetch("/api/admin/content", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "publish_questionnaire",
             judul: builderTitle.trim(),
             kategori: builderCategory,
             deskripsi: builderDesc.trim(),
             estimasi_menit: builderMinutes,
-            is_active: true,
-          })
-          .select("id")
-          .single();
-
-        if (qData?.id) {
-          await supabase.from("questions").insert(
-            builderQuestions.map((q, index) => ({
-              questionnaire_id: qData.id,
-              urutan: index + 1,
-              aspek: q.aspect,
-              pertanyaan: q.text,
-            }))
-          );
+            questions: builderQuestions.map((q) => ({
+              aspect: q.aspect,
+              text: q.text,
+            })),
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          setBuilderError(json.error ?? "Gagal mempublikasikan angket.");
+          return;
         }
+        if (json.id) {
+          createdId = String(json.id);
+        }
+      } catch {
+        setBuilderError("Terjadi gangguan jaringan saat mempublikasikan angket.");
+        return;
       }
     }
 
     const created: Questionnaire = {
-      id: `angket-${Date.now()}`,
+      id: createdId,
       title: builderTitle.trim(),
       shortTitle: builderTitle.trim().slice(0, 28),
       category: builderCategory,
@@ -1595,6 +1670,13 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
+            {requestError && (
+              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {requestError}
+              </div>
+            )}
+
             <div className="space-y-4">
               {filteredRequests.map((req) => {
                 const statusBadge =
@@ -1770,6 +1852,13 @@ export default function AdminDashboardPage() {
                   </span>
                 )}
               </div>
+
+              {profileError && (
+                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  {profileError}
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -1952,6 +2041,13 @@ export default function AdminDashboardPage() {
                   </span>
                 )}
               </div>
+
+              {builderError && (
+                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  {builderError}
+                </div>
+              )}
 
               <div className="space-y-4">
                 <div>
