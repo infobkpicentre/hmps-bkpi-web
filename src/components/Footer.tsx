@@ -129,20 +129,26 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-emerald-800/80 text-center space-y-2 text-xs sm:text-sm text-emerald-200/80">
-          <p>
-            © 2026 HMPS-BKPI. Developed by{" "}
-            <a
-              href="https://www.instagram.com/izang_kml/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-bold text-amber-300 hover:text-amber-200 underline underline-offset-4 transition-colors"
-            >
-              Izang_kml
-            </a>
-            .
-          </p>
-          <p className="inline-flex items-center justify-center gap-1.5 text-xs text-emerald-200/70">
+        <div className="mt-12 pt-6 border-t border-emerald-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-emerald-200/75">
+          <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+            <p>
+              © 2026 HMPS BKPI Universitas Islam Bakti Negara (IBN) Tegal. All
+              rights reserved.
+            </p>
+            <span className="hidden sm:inline text-emerald-700">•</span>
+            <p className="text-[11px] text-emerald-200/65 tracking-wide">
+              Developed by{" "}
+              <a
+                href="https://www.instagram.com/izang_kml/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-4 transition-colors"
+              >
+                Izang_kml
+              </a>
+            </p>
+          </div>
+          <p className="inline-flex items-center gap-1.5 text-emerald-200/70">
             Dibuat dengan <Heart className="w-3.5 h-3.5 text-amber-400 fill-amber-400" /> untuk kesehatan mental mahasiswa
           </p>
         </div>
