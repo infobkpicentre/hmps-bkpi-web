@@ -21,6 +21,7 @@ import {
 } from "@/data/mockData";
 import BoardStructureSection from "@/components/BoardStructureSection";
 import GalleryAutoSlider from "@/components/GalleryAutoSlider";
+import FaqSection from "@/components/FaqSection";
 
 export default function LandingPage() {
   const featuredCounselors = peerCounselors
@@ -427,6 +428,8 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+      {/* 6. PERTANYAAN UMUM (FAQ) */}
+      <FaqSection />
     </div>
   );
 }
