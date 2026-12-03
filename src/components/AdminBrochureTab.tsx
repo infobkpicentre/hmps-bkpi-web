@@ -18,7 +18,8 @@ import type { CampusBrochureRow } from "@/lib/supabase/types";
 
 export default function AdminBrochureTab() {
   const configured = isSupabaseConfigured();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const frontInputRef = useRef<HTMLInputElement>(null);
+  const backInputRef = useRef<HTMLInputElement>(null);
 
   const [isActive, setIsActive] = useState(false);
   const [judul, setJudul] = useState(
@@ -29,11 +30,20 @@ export default function AdminBrochureTab() {
   );
   const [buttonText, setButtonText] = useState("Daftar Sekarang");
   const [registrationUrl, setRegistrationUrl] = useState("");
-  const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [removeImage, setRemoveImage] = useState(false);
 
+  // Slide 1: Brosur Depan
+  const [existingFrontUrl, setExistingFrontUrl] = useState<string | null>(null);
+  const [frontPreview, setFrontPreview] = useState<string | null>(null);
+  const [selectedFrontFile, setSelectedFrontFile] = useState<File | null>(null);
+  const [removeFront, setRemoveFront] = useState(false);
+
+  // Slide 2: Brosur Belakang
+  const [existingBackUrl, setExistingBackUrl] = useState<string | null>(null);
+  const [backPreview, setBackPreview] = useState<string | null>(null);
+  const [selectedBackFile, setSelectedBackFile] = useState<File | null>(null);
+  const [removeBack, setRemoveBack] = useState(false);
+
+  const [previewSlide, setPreviewSlide] = useState<"depan" | "belakang">("depan");
   const [loading, setLoading] = useState(configured);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -55,8 +65,10 @@ export default function AdminBrochureTab() {
             setDeskripsi(row.deskripsi);
             setButtonText(row.button_text || "Daftar Sekarang");
             setRegistrationUrl(row.registration_url || "");
-            setExistingImageUrl(row.image_url);
-            setImagePreview(row.image_url);
+            setExistingFrontUrl(row.image_url);
+            setFrontPreview(row.image_url);
+            setExistingBackUrl(row.image_url_back ?? null);
+            setBackPreview(row.image_url_back ?? null);
           }
         }
       } catch {
@@ -69,34 +81,49 @@ export default function AdminBrochureTab() {
     loadBrochure();
   }, [configured]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    side: "depan" | "belakang"
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
-      setErrorMsg("Ukuran gambar brosur maksimal 5 MB.");
+      setErrorMsg("Ukuran gambar brosur maksimal 5 MB per foto.");
       return;
     }
 
     setErrorMsg(null);
-    setSelectedFile(file);
-    setRemoveImage(false);
-
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        setImagePreview(reader.result);
+        if (side === "depan") {
+          setSelectedFrontFile(file);
+          setRemoveFront(false);
+          setFrontPreview(reader.result);
+          setPreviewSlide("depan");
+        } else {
+          setSelectedBackFile(file);
+          setRemoveBack(false);
+          setBackPreview(reader.result);
+          setPreviewSlide("belakang");
+        }
       }
     };
     reader.readAsDataURL(file);
   };
 
-  const handleRemoveImage = () => {
-    setImagePreview(null);
-    setSelectedFile(null);
-    setRemoveImage(true);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+  const handleRemoveImage = (side: "depan" | "belakang") => {
+    if (side === "depan") {
+      setFrontPreview(null);
+      setSelectedFrontFile(null);
+      setRemoveFront(true);
+      if (frontInputRef.current) frontInputRef.current.value = "";
+    } else {
+      setBackPreview(null);
+      setSelectedBackFile(null);
+      setRemoveBack(true);
+      if (backInputRef.current) backInputRef.current.value = "";
     }
   };
 
@@ -121,10 +148,16 @@ export default function AdminBrochureTab() {
           buttonText.trim() || "Daftar Sekarang"
         );
         formData.append("registration_url", registrationUrl.trim());
-        formData.append("existing_image_url", existingImageUrl ?? "");
-        formData.append("remove_image", String(removeImage));
-        if (selectedFile) {
-          formData.append("image", selectedFile);
+        formData.append("existing_image_url", existingFrontUrl ?? "");
+        formData.append("remove_image", String(removeFront));
+        if (selectedFrontFile) {
+          formData.append("image", selectedFrontFile);
+        }
+
+        formData.append("existing_image_url_back", existingBackUrl ?? "");
+        formData.append("remove_image_back", String(removeBack));
+        if (selectedBackFile) {
+          formData.append("image_back", selectedBackFile);
         }
 
         const res = await fetch("/api/admin/brochure", {
@@ -140,13 +173,19 @@ export default function AdminBrochureTab() {
 
         const saved = json.brochure as CampusBrochureRow;
         setIsActive(saved.is_active);
-        setExistingImageUrl(saved.image_url);
-        setImagePreview(saved.image_url);
-        setSelectedFile(null);
-        setRemoveImage(false);
+        setExistingFrontUrl(saved.image_url);
+        setFrontPreview(saved.image_url);
+        setSelectedFrontFile(null);
+        setRemoveFront(false);
+
+        setExistingBackUrl(saved.image_url_back ?? null);
+        setBackPreview(saved.image_url_back ?? null);
+        setSelectedBackFile(null);
+        setRemoveBack(false);
+
         setToast(
           saved.is_active
-            ? "Brosur pendaftaran kampus disimpan & AKTIF ditampilkan di Halaman Utama!"
+            ? "Brosur pendaftaran kampus (depan & belakang) disimpan & AKTIF di Beranda!"
             : "Pengaturan brosur disimpan (status: Nonaktif / Disembunyikan)."
         );
         setTimeout(() => setToast(null), 4000);
@@ -180,6 +219,9 @@ export default function AdminBrochureTab() {
       : `https://${registrationUrl.trim()}`
     : "";
 
+  const activePreviewImg =
+    previewSlide === "depan" ? frontPreview : backPreview;
+
   return (
     <div className="space-y-6">
       <div className="bg-white p-5 rounded-3xl border border-emerald-100 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -189,7 +231,7 @@ export default function AdminBrochureTab() {
             Brosur Pendaftaran Kampus (PMB)
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Unggah poster brosur pendaftaran mahasiswa baru &amp; atur tombol
+            Unggah 2 slide foto brosur (Depan &amp; Belakang) serta atur tombol
             link pendaftaran yang tampil di Halaman Utama.
           </p>
         </div>
@@ -235,40 +277,80 @@ export default function AdminBrochureTab() {
             onSubmit={handleSave}
             className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 border border-emerald-200/80 shadow-sm space-y-5"
           >
-            {/* Upload Gambar Brosur */}
-            <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 space-y-3">
-              <label className="block text-xs font-bold text-emerald-950">
-                Gambar / Poster Brosur (Maks. 5 MB • JPG/PNG/WebP)
-              </label>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleFileChange}
-                className="hidden"
-                id="brochure-image-upload"
-              />
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <label
-                  htmlFor="brochure-image-upload"
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold cursor-pointer shadow-2xs transition-colors"
-                >
-                  <Upload className="w-4 h-4 text-emerald-600" />
-                  {imagePreview ? "Ganti Gambar Brosur" : "Pilih Gambar Brosur"}
+            {/* Upload 2 Slide Brosur: Depan & Belakang */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Slide 1: Depan */}
+              <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 space-y-3">
+                <label className="block text-xs font-extrabold text-emerald-950">
+                  Slide 1: Brosur Depan (Maks. 5 MB)
                 </label>
 
-                {imagePreview && (
-                  <button
-                    type="button"
-                    onClick={handleRemoveImage}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer"
+                <input
+                  ref={frontInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => handleFileChange(e, "depan")}
+                  className="hidden"
+                  id="brochure-front-upload"
+                />
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label
+                    htmlFor="brochure-front-upload"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold cursor-pointer shadow-2xs transition-colors"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Hapus Gambar
-                  </button>
-                )}
+                    <Upload className="w-3.5 h-3.5 text-emerald-600" />
+                    {frontPreview ? "Ganti Depan" : "Pilih Foto Depan"}
+                  </label>
+
+                  {frontPreview && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveImage("depan")}
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Hapus
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Slide 2: Belakang */}
+              <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80 space-y-3">
+                <label className="block text-xs font-extrabold text-emerald-950">
+                  Slide 2: Brosur Belakang (Maks. 5 MB)
+                </label>
+
+                <input
+                  ref={backInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => handleFileChange(e, "belakang")}
+                  className="hidden"
+                  id="brochure-back-upload"
+                />
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label
+                    htmlFor="brochure-back-upload"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-amber-50 text-emerald-950 border border-amber-300 text-xs font-bold cursor-pointer shadow-2xs transition-colors"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-amber-600" />
+                    {backPreview ? "Ganti Belakang" : "Pilih Foto Belakang"}
+                  </label>
+
+                  {backPreview && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveImage("belakang")}
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Hapus
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -350,35 +432,53 @@ export default function AdminBrochureTab() {
             </div>
           </form>
 
-          {/* Live Preview */}
+          {/* Live Preview 2 Slide */}
           <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
-                Preview Tampilan Beranda
+                Preview Beranda
               </span>
-              <span
-                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                  isActive
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-slate-100 text-slate-500"
-                }`}
-              >
-                {isActive ? "Aktif" : "Disembunyikan"}
-              </span>
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setPreviewSlide("depan")}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                    previewSlide === "depan"
+                      ? "bg-white text-emerald-800 shadow-2xs"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Depan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewSlide("belakang")}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                    previewSlide === "belakang"
+                      ? "bg-white text-emerald-800 shadow-2xs"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Belakang
+                </button>
+              </div>
             </div>
 
-            {imagePreview ? (
+            {activePreviewImg ? (
               <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
                 <img
-                  src={imagePreview}
-                  alt="Preview Brosur Kampus"
+                  src={activePreviewImg}
+                  alt={`Preview Brosur ${previewSlide}`}
                   className="w-full max-h-80 object-contain mx-auto"
                 />
               </div>
             ) : (
               <div className="h-44 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 flex flex-col items-center justify-center text-slate-400 text-xs gap-2">
                 <ImageIcon className="w-8 h-8 opacity-60" />
-                <span>Belum ada gambar brosur diunggah</span>
+                <span>
+                  Belum ada foto brosur{" "}
+                  {previewSlide === "depan" ? "depan" : "belakang"}
+                </span>
               </div>
             )}
 

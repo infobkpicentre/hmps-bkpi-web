@@ -693,6 +693,7 @@ create table if not exists public.campus_brochure (
   judul text not null default 'Penerimaan Mahasiswa Baru Universitas IBN Tegal',
   deskripsi text not null default 'Bergabunglah bersama Program Studi Bimbingan dan Konseling Pendidikan Islam (BKPI) Universitas Islam Bakti Negara (IBN) Tegal.',
   image_url text,
+  image_url_back text,
   button_text text not null default 'Daftar Sekarang',
   registration_url text not null default '',
   updated_by uuid references public.profiles(id) on delete set null,

@@ -9,6 +9,56 @@ function extractAvatarPath(publicUrl: string | null | undefined): string | null 
   return decodeURIComponent(publicUrl.slice(idx + marker.length));
 }
 
+async function processBrochureImage(params: {
+  auth: Extract<Awaited<ReturnType<typeof requireAdmin>>, { ok: true }>;
+  file: FormDataEntryValue | null;
+  existingUrl: string;
+  removeFlag: boolean;
+  suffix: string;
+}): Promise<{ url: string | null; error?: string }> {
+  let resultUrl: string | null = params.existingUrl || null;
+
+  if (params.removeFlag && params.existingUrl) {
+    const oldPath = extractAvatarPath(params.existingUrl);
+    if (oldPath) {
+      await params.auth.db.storage.from("avatars").remove([oldPath]);
+    }
+    resultUrl = null;
+  }
+
+  if (params.file instanceof File && params.file.size > 0) {
+    const ext = params.file.name.split(".").pop()?.toLowerCase() || "jpg";
+    const filePath = `brochures/${Date.now()}-${params.suffix}.${ext}`;
+    const arrayBuffer = await params.file.arrayBuffer();
+
+    const { error: uploadErr } = await params.auth.db.storage
+      .from("avatars")
+      .upload(filePath, arrayBuffer, {
+        contentType: params.file.type || "image/jpeg",
+        upsert: true,
+      });
+
+    if (uploadErr) {
+      return {
+        url: resultUrl,
+        error: `Gagal mengunggah gambar brosur: ${uploadErr.message}`,
+      };
+    }
+
+    const oldPath = extractAvatarPath(params.existingUrl);
+    if (oldPath) {
+      await params.auth.db.storage.from("avatars").remove([oldPath]);
+    }
+
+    const { data: urlData } = params.auth.db.storage
+      .from("avatars")
+      .getPublicUrl(filePath);
+    resultUrl = urlData.publicUrl;
+  }
+
+  return { url: resultUrl };
+}
+
 export async function POST(request: Request) {
   const auth = await requireAdmin();
   if (!auth.ok) return auth.response;
@@ -22,9 +72,6 @@ export async function POST(request: Request) {
   const registrationUrl = String(
     formData.get("registration_url") ?? ""
   ).trim();
-  const existingImageUrl = String(formData.get("existing_image_url") ?? "");
-  const removeImage = String(formData.get("remove_image") ?? "false") === "true";
-  const imageFile = formData.get("image");
 
   if (!judul) {
     return NextResponse.json(
@@ -33,44 +80,26 @@ export async function POST(request: Request) {
     );
   }
 
-  let imageUrl: string | null = existingImageUrl || null;
-
-  if (removeImage && existingImageUrl) {
-    const oldPath = extractAvatarPath(existingImageUrl);
-    if (oldPath) {
-      await auth.db.storage.from("avatars").remove([oldPath]);
-    }
-    imageUrl = null;
+  const frontRes = await processBrochureImage({
+    auth,
+    file: formData.get("image"),
+    existingUrl: String(formData.get("existing_image_url") ?? ""),
+    removeFlag: String(formData.get("remove_image") ?? "false") === "true",
+    suffix: "brosur-depan",
+  });
+  if (frontRes.error) {
+    return NextResponse.json({ error: frontRes.error }, { status: 400 });
   }
 
-  if (imageFile instanceof File && imageFile.size > 0) {
-    const ext = imageFile.name.split(".").pop()?.toLowerCase() || "jpg";
-    const filePath = `brochures/${Date.now()}-brosur-pmb.${ext}`;
-    const arrayBuffer = await imageFile.arrayBuffer();
-
-    const { error: uploadErr } = await auth.db.storage
-      .from("avatars")
-      .upload(filePath, arrayBuffer, {
-        contentType: imageFile.type || "image/jpeg",
-        upsert: true,
-      });
-
-    if (uploadErr) {
-      return NextResponse.json(
-        { error: `Gagal mengunggah gambar brosur: ${uploadErr.message}` },
-        { status: 400 }
-      );
-    }
-
-    const oldPath = extractAvatarPath(existingImageUrl);
-    if (oldPath) {
-      await auth.db.storage.from("avatars").remove([oldPath]);
-    }
-
-    const { data: urlData } = auth.db.storage
-      .from("avatars")
-      .getPublicUrl(filePath);
-    imageUrl = urlData.publicUrl;
+  const backRes = await processBrochureImage({
+    auth,
+    file: formData.get("image_back"),
+    existingUrl: String(formData.get("existing_image_url_back") ?? ""),
+    removeFlag: String(formData.get("remove_image_back") ?? "false") === "true",
+    suffix: "brosur-belakang",
+  });
+  if (backRes.error) {
+    return NextResponse.json({ error: backRes.error }, { status: 400 });
   }
 
   const { data: saved, error: saveErr } = await auth.db
@@ -81,7 +110,8 @@ export async function POST(request: Request) {
         is_active: isActive,
         judul,
         deskripsi,
-        image_url: imageUrl,
+        image_url: frontRes.url,
+        image_url_back: backRes.url,
         button_text: buttonText,
         registration_url: registrationUrl,
         updated_by: auth.user.id,

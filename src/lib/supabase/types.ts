@@ -135,6 +135,7 @@ export interface CampusBrochureRow {
   judul: string;
   deskripsi: string;
   image_url: string | null;
+  image_url_back?: string | null;
   button_text: string;
   registration_url: string;
   updated_by?: string | null;
