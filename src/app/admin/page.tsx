@@ -19,6 +19,7 @@ import {
   Loader2,
   Mail,
   MapPin,
+  Megaphone,
   Phone,
   Plus,
   Receipt,
@@ -65,6 +66,7 @@ import { formatRupiah } from "@/lib/pricing";
 import AdminGalleryTab from "@/components/AdminGalleryTab";
 import AdminPengurusTab from "@/components/AdminPengurusTab";
 import AdminPricingTab from "@/components/AdminPricingTab";
+import AdminBrochureTab from "@/components/AdminBrochureTab";
 import PaymentProofModal from "@/components/PaymentProofModal";
 
 type AdminTab =
@@ -73,6 +75,7 @@ type AdminTab =
   | "tarif"
   | "pengurus"
   | "galeri"
+  | "brosur"
   | "profil"
   | "builder";
 
@@ -996,6 +999,19 @@ export default function AdminDashboardPage() {
 
             <button
               type="button"
+              onClick={() => setActiveTab("brosur")}
+              className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-all inline-flex items-center gap-2 cursor-pointer ${
+                activeTab === "brosur"
+                  ? "bg-emerald-600 text-white shadow-sm"
+                  : "bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800"
+              }`}
+            >
+              <Megaphone className="w-4 h-4" />
+              Brosur PMB
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab("profil")}
               className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-all inline-flex items-center gap-2 cursor-pointer ${
                 activeTab === "profil"
@@ -1696,6 +1712,9 @@ export default function AdminDashboardPage() {
 
         {/* TAB GALERI DOKUMENTASI */}
         {activeTab === "galeri" && <AdminGalleryTab />}
+
+        {/* TAB BROSUR PENDAFTARAN KAMPUS */}
+        {activeTab === "brosur" && <AdminBrochureTab />}
 
         {/* TAB 2: DAFTAR PENGAJUAN KONSELING MASUK */}
         {activeTab === "konseling" && (

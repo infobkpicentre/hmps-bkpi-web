@@ -128,3 +128,15 @@ export interface PengurusHmpsRow {
   created_at?: string;
   updated_at?: string;
 }
+
+export interface CampusBrochureRow {
+  id: number;
+  is_active: boolean;
+  judul: string;
+  deskripsi: string;
+  image_url: string | null;
+  button_text: string;
+  registration_url: string;
+  updated_by?: string | null;
+  updated_at?: string;
+}

@@ -21,6 +21,7 @@ import {
 } from "@/data/mockData";
 import BoardStructureSection from "@/components/BoardStructureSection";
 import GalleryAutoSlider from "@/components/GalleryAutoSlider";
+import CampusBrochureSection from "@/components/CampusBrochureSection";
 
 export default function LandingPage() {
   const featuredCounselors = peerCounselors
@@ -264,6 +265,9 @@ export default function LandingPage() {
 
       {/* 3.5. GALERI DOKUMENTASI AUTO-SLIDER */}
       <GalleryAutoSlider />
+
+      {/* 3.8. BROSUR PENDAFTARAN KAMPUS (PMB) */}
+      <CampusBrochureSection />
 
       {/* 4. KARTU LAYANAN KONSELING DOSEN & SEBAYA */}
       <section className="py-20 bg-gradient-to-b from-emerald-50/60 to-white border-t border-emerald-100/70">
