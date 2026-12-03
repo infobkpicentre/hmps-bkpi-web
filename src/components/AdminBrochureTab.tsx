@@ -13,7 +13,6 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { CampusBrochureRow } from "@/lib/supabase/types";
 
@@ -42,28 +41,29 @@ export default function AdminBrochureTab() {
 
   useEffect(() => {
     if (!configured) return;
-    const supabase = createClient();
-    if (!supabase) return;
 
     const loadBrochure = async () => {
       setLoading(true);
-      const { data, error } = await supabase
-        .from("campus_brochure")
-        .select("*")
-        .eq("id", 1)
-        .maybeSingle();
-
-      if (!error && data) {
-        const row = data as CampusBrochureRow;
-        setIsActive(row.is_active);
-        setJudul(row.judul);
-        setDeskripsi(row.deskripsi);
-        setButtonText(row.button_text || "Daftar Sekarang");
-        setRegistrationUrl(row.registration_url || "");
-        setExistingImageUrl(row.image_url);
-        setImagePreview(row.image_url);
+      try {
+        const res = await fetch("/api/brochure", { cache: "no-store" });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.brochure) {
+            const row = json.brochure as CampusBrochureRow;
+            setIsActive(row.is_active);
+            setJudul(row.judul);
+            setDeskripsi(row.deskripsi);
+            setButtonText(row.button_text || "Daftar Sekarang");
+            setRegistrationUrl(row.registration_url || "");
+            setExistingImageUrl(row.image_url);
+            setImagePreview(row.image_url);
+          }
+        }
+      } catch {
+        // Gunakan nilai default jika gagal memuat
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
 
     loadBrochure();
@@ -100,8 +100,7 @@ export default function AdminBrochureTab() {
     }
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitBrochureData = async (nextActive: boolean) => {
     setErrorMsg(null);
     setToast(null);
 
@@ -114,7 +113,7 @@ export default function AdminBrochureTab() {
       setSaving(true);
       try {
         const formData = new FormData();
-        formData.append("is_active", String(isActive));
+        formData.append("is_active", String(nextActive));
         formData.append("judul", judul.trim());
         formData.append("deskripsi", deskripsi.trim());
         formData.append(
@@ -140,6 +139,7 @@ export default function AdminBrochureTab() {
         }
 
         const saved = json.brochure as CampusBrochureRow;
+        setIsActive(saved.is_active);
         setExistingImageUrl(saved.image_url);
         setImagePreview(saved.image_url);
         setSelectedFile(null);
@@ -158,8 +158,20 @@ export default function AdminBrochureTab() {
       return;
     }
 
+    setIsActive(nextActive);
     setToast("Pengaturan brosur disimpan (Mode Simulasi).");
     setTimeout(() => setToast(null), 3500);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitBrochureData(isActive);
+  };
+
+  const handleToggleActive = async () => {
+    const nextActive = !isActive;
+    setIsActive(nextActive);
+    await submitBrochureData(nextActive);
   };
 
   const normalizedHref = registrationUrl.trim()
@@ -184,8 +196,9 @@ export default function AdminBrochureTab() {
 
         <button
           type="button"
-          onClick={() => setIsActive((prev) => !prev)}
-          className={`px-4 py-2.5 rounded-2xl text-xs font-extrabold border transition-all cursor-pointer shrink-0 ${
+          disabled={saving}
+          onClick={handleToggleActive}
+          className={`px-4 py-2.5 rounded-2xl text-xs font-extrabold border transition-all cursor-pointer disabled:opacity-60 shrink-0 ${
             isActive
               ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
               : "bg-slate-100 text-slate-600 border-slate-200 hover:border-emerald-300"

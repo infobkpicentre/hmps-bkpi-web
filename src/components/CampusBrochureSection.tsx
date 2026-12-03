@@ -8,7 +8,6 @@ import {
   X,
   ZoomIn,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { CampusBrochureRow } from "@/lib/supabase/types";
 
@@ -19,18 +18,17 @@ export default function CampusBrochureSection() {
 
   useEffect(() => {
     if (!configured) return;
-    const supabase = createClient();
-    if (!supabase) return;
 
     const loadBrochure = async () => {
-      const { data, error } = await supabase
-        .from("campus_brochure")
-        .select("*")
-        .eq("id", 1)
-        .maybeSingle();
-
-      if (!error && data) {
-        setBrochure(data as CampusBrochureRow);
+      try {
+        const res = await fetch("/api/brochure", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json.brochure) {
+          setBrochure(json.brochure as CampusBrochureRow);
+        }
+      } catch {
+        // Abaikan jika jaringan gagal
       }
     };
 
