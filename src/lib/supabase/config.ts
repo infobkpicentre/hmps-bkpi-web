@@ -1,13 +1,16 @@
 export function getSupabaseEnv() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-  const anonKey =
+  const rawUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
+  const url = rawUrl.replace(/\/rest\/v1\/?$/i, "").replace(/\/+$/, "");
+  const anonKey = (
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    "";
-  const serviceRoleKey =
+    ""
+  ).trim();
+  const serviceRoleKey = (
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.SUPABASE_SECRET_KEY ||
-    "";
+    ""
+  ).trim();
 
   const isConfigured =
     Boolean(url) &&
