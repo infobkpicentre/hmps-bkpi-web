@@ -1,9 +1,84 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Mail, MapPin, AtSign, Phone, Heart } from "lucide-react";
+import {
+  Mail,
+  MapPin,
+  AtSign,
+  Phone,
+  Heart,
+  ExternalLink,
+} from "lucide-react";
 import { initialOrgProfile } from "@/data/mockData";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { normalizeWaNumber } from "@/lib/whatsapp";
+
+interface ContactLinks {
+  address: string;
+  maps_url: string;
+  email: string;
+  instagram: string;
+  instagram_url: string;
+  whatsapp: string;
+  whatsapp_url: string;
+}
+
+function toExternalHref(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
 
 export default function Footer() {
+  const configured = isSupabaseConfigured();
+  const [contact, setContact] = useState<ContactLinks>({
+    address: initialOrgProfile.contact.address,
+    maps_url: "",
+    email: initialOrgProfile.contact.email,
+    instagram: initialOrgProfile.contact.instagram,
+    instagram_url: "",
+    whatsapp: initialOrgProfile.contact.whatsapp,
+    whatsapp_url: "",
+  });
+
+  useEffect(() => {
+    if (!configured) return;
+
+    const loadContact = async () => {
+      try {
+        const res = await fetch("/api/site-settings", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json.kontak && typeof json.kontak === "object") {
+          const k = json.kontak as Record<string, string>;
+          setContact((prev) => ({
+            address: k.address || prev.address,
+            maps_url: k.maps_url ?? prev.maps_url,
+            email: k.email || prev.email,
+            instagram: k.instagram || prev.instagram,
+            instagram_url: k.instagram_url ?? prev.instagram_url,
+            whatsapp: k.whatsapp || prev.whatsapp,
+            whatsapp_url: k.whatsapp_url ?? prev.whatsapp_url,
+          }));
+        }
+      } catch {
+        // Pertahankan kontak default jika jaringan gagal
+      }
+    };
+
+    loadContact();
+  }, [configured]);
+
+  const mapsHref = toExternalHref(contact.maps_url);
+  const igHref = toExternalHref(contact.instagram_url);
+  const waHref = contact.whatsapp_url.trim()
+    ? toExternalHref(contact.whatsapp_url)
+    : normalizeWaNumber(contact.whatsapp)
+    ? `https://wa.me/${normalizeWaNumber(contact.whatsapp)}`
+    : "";
+
   return (
     <footer className="bg-emerald-950 text-emerald-50 border-t-4 border-amber-400">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
@@ -57,7 +132,7 @@ export default function Footer() {
                   href="/"
                   className="text-emerald-100/80 hover:text-white transition-colors"
                 >
-                  Beranda & Profil
+                  Beranda &amp; Profil
                 </Link>
               </li>
               <li>
@@ -65,7 +140,7 @@ export default function Footer() {
                   href="/#visi-misi"
                   className="text-emerald-100/80 hover:text-white transition-colors"
                 >
-                  Visi & Misi Organisasi
+                  Visi &amp; Misi Organisasi
                 </Link>
               </li>
               <li>
@@ -111,19 +186,60 @@ export default function Footer() {
             <ul className="space-y-3 text-sm text-emerald-100/85">
               <li className="flex items-start gap-3">
                 <MapPin className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-                <span>{initialOrgProfile.contact.address}</span>
+                {mapsHref ? (
+                  <a
+                    href={mapsHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-amber-300 transition-colors inline-flex items-start gap-1.5 group"
+                  >
+                    <span>{contact.address}</span>
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0 mt-1 text-amber-300/80 group-hover:text-amber-300" />
+                  </a>
+                ) : (
+                  <span>{contact.address}</span>
+                )}
               </li>
               <li className="flex items-center gap-3">
                 <Mail className="w-4 h-4 text-amber-300 shrink-0" />
-                <span>{initialOrgProfile.contact.email}</span>
+                <a
+                  href={`mailto:${contact.email}`}
+                  className="hover:text-amber-300 transition-colors"
+                >
+                  {contact.email}
+                </a>
               </li>
               <li className="flex items-center gap-3">
                 <AtSign className="w-4 h-4 text-amber-300 shrink-0" />
-                <span>{initialOrgProfile.contact.instagram}</span>
+                {igHref ? (
+                  <a
+                    href={igHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-amber-300 transition-colors inline-flex items-center gap-1.5"
+                  >
+                    <span>{contact.instagram}</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-amber-300/80" />
+                  </a>
+                ) : (
+                  <span>{contact.instagram}</span>
+                )}
               </li>
               <li className="flex items-center gap-3">
                 <Phone className="w-4 h-4 text-amber-300 shrink-0" />
-                <span>{initialOrgProfile.contact.whatsapp}</span>
+                {waHref ? (
+                  <a
+                    href={waHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-amber-300 transition-colors inline-flex items-center gap-1.5"
+                  >
+                    <span>{contact.whatsapp}</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-amber-300/80" />
+                  </a>
+                ) : (
+                  <span>{contact.whatsapp}</span>
+                )}
               </li>
             </ul>
           </div>
@@ -149,7 +265,9 @@ export default function Footer() {
             </p>
           </div>
           <p className="inline-flex items-center gap-1.5 text-emerald-200/70">
-            Dibuat dengan <Heart className="w-3.5 h-3.5 text-amber-400 fill-amber-400" /> untuk kesehatan mental mahasiswa
+            Dibuat dengan{" "}
+            <Heart className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />{" "}
+            untuk kesehatan mental mahasiswa
           </p>
         </div>
       </div>

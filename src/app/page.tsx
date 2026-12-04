@@ -22,6 +22,7 @@ import {
 import BoardStructureSection from "@/components/BoardStructureSection";
 import GalleryAutoSlider from "@/components/GalleryAutoSlider";
 import CampusBrochureSection from "@/components/CampusBrochureSection";
+import FaqSection from "@/components/FaqSection";
 
 export default function LandingPage() {
   const featuredCounselors = peerCounselors
@@ -431,6 +432,9 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* 6. FAQ DINAMIS KONTROL ADMIN */}
+      <FaqSection />
     </div>
   );
 }

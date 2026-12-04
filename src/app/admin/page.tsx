@@ -13,6 +13,7 @@ import {
   Eye,
   GraduationCap,
   HeartHandshake,
+  HelpCircle,
   KeyRound,
   Laptop,
   LayoutDashboard,
@@ -67,6 +68,7 @@ import AdminGalleryTab from "@/components/AdminGalleryTab";
 import AdminPengurusTab from "@/components/AdminPengurusTab";
 import AdminPricingTab from "@/components/AdminPricingTab";
 import AdminBrochureTab from "@/components/AdminBrochureTab";
+import AdminFaqContactTab from "@/components/AdminFaqContactTab";
 import PaymentProofModal from "@/components/PaymentProofModal";
 
 type AdminTab =
@@ -76,6 +78,7 @@ type AdminTab =
   | "pengurus"
   | "galeri"
   | "brosur"
+  | "faq"
   | "profil"
   | "builder";
 
@@ -1012,6 +1015,19 @@ export default function AdminDashboardPage() {
 
             <button
               type="button"
+              onClick={() => setActiveTab("faq")}
+              className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-all inline-flex items-center gap-2 cursor-pointer ${
+                activeTab === "faq"
+                  ? "bg-emerald-600 text-white shadow-sm"
+                  : "bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800"
+              }`}
+            >
+              <HelpCircle className="w-4 h-4" />
+              FAQ &amp; Kontak
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab("profil")}
               className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-all inline-flex items-center gap-2 cursor-pointer ${
                 activeTab === "profil"
@@ -1715,6 +1731,9 @@ export default function AdminDashboardPage() {
 
         {/* TAB BROSUR PENDAFTARAN KAMPUS */}
         {activeTab === "brosur" && <AdminBrochureTab />}
+
+        {/* TAB FAQ & LINK KONTAK (MAPS, IG, WA) */}
+        {activeTab === "faq" && <AdminFaqContactTab />}
 
         {/* TAB 2: DAFTAR PENGAJUAN KONSELING MASUK */}
         {activeTab === "konseling" && (
